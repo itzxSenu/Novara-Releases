@@ -1,0 +1,83 @@
+name: Publish Xyvara 1.3.2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-xyvara-1.3.2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: xyvara-1.3.2
+    steps:
+      - name: Download, reassemble and verify Xyvara
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-00 "https://muse.ai/files/1280462805158301/3984000048409022/f87l0ytyet1xqzi7b17ypg5f/setup-part-00"
+          test "$(stat -c%s setup-part-00)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-01 "https://muse.ai/files/1280462805158301/1035207545608305/2uums6yf0so0rvxq7ep31x3k/setup-part-01"
+          test "$(stat -c%s setup-part-01)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-02 "https://muse.ai/files/1280462805158301/2332297054294949/cyj2dvqrpa0iaj1116n2zfp4/setup-part-02"
+          test "$(stat -c%s setup-part-02)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-03 "https://muse.ai/files/1280462805158301/4683391931898127/i1otob2ykh937hcft3t1u4ty/setup-part-03"
+          test "$(stat -c%s setup-part-03)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-04 "https://muse.ai/files/1280462805158301/2661176114355195/5yuk71jnxs5jb318xz9ud15q/setup-part-04"
+          test "$(stat -c%s setup-part-04)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-05 "https://muse.ai/files/1280462805158301/1436796061555914/17rs4f07allohwtja4t6z99d/setup-part-05"
+          test "$(stat -c%s setup-part-05)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-06 "https://muse.ai/files/1280462805158301/1762148675471861/9sserhozn5pguz0onsdqu2ih/setup-part-06"
+          test "$(stat -c%s setup-part-06)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-07 "https://muse.ai/files/1280462805158301/1033145595845081/c1enjtwnwx5uk6sftthb56c7/setup-part-07"
+          test "$(stat -c%s setup-part-07)" -eq 10720409
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-00 "https://muse.ai/files/1280462805158301/2423412385163265/gogcwu5jg58fodkx9xf1zaqx/portable-part-00"
+          test "$(stat -c%s portable-part-00)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-01 "https://muse.ai/files/1280462805158301/2261431518105538/s56ajph8ww2uxxuia5u1ne3r/portable-part-01"
+          test "$(stat -c%s portable-part-01)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-02 "https://muse.ai/files/1280462805158301/1161804076719269/0jzzquryf5djehdo9chxjpw8/portable-part-02"
+          test "$(stat -c%s portable-part-02)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-03 "https://muse.ai/files/1280462805158301/2440188056518229/jm99xc7846ukiycmisjmriuu/portable-part-03"
+          test "$(stat -c%s portable-part-03)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-04 "https://muse.ai/files/1280462805158301/2251733039032781/6p30xrpsfbj6pfrck9x8up4i/portable-part-04"
+          test "$(stat -c%s portable-part-04)" -eq 8085582
+          cat setup-part-00 setup-part-01 setup-part-02 setup-part-03 setup-part-04 setup-part-05 setup-part-06 setup-part-07 > Xyvara-1.3.2-Setup.exe
+          cat portable-part-00 portable-part-01 portable-part-02 portable-part-03 portable-part-04 > Xyvara-1.3.2-win-x64.zip
+          test "$(stat -c%s Xyvara-1.3.2-Setup.exe)" -eq 341021849
+          test "$(stat -c%s Xyvara-1.3.2-win-x64.zip)" -eq 196829262
+          printf '%s  %s\n' "0767d2ec9579b8aeabfe03ac113d8840af11170e687e538406bb07ee00d4658c" "Xyvara-1.3.2-Setup.exe" > Xyvara-1.3.2-Setup.exe.sha256
+          printf '%s  %s\n' "f43bcea849ea1e62ad6344d42fb663cc461612a095b76b5f3b82384752abcc16" "Xyvara-1.3.2-win-x64.zip" > Xyvara-1.3.2-win-x64.zip.sha256
+          sha256sum -c Xyvara-1.3.2-Setup.exe.sha256
+          sha256sum -c Xyvara-1.3.2-win-x64.zip.sha256
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft_ids="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq ".[] | select(.draft == true and .tag_name == \"${TAG}\") | .id")"
+          if [ -n "$draft_ids" ]; then
+            while IFS= read -r release_id; do
+              [ -n "$release_id" ] || continue
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/${release_id}"
+            done <<< "$draft_ids"
+          fi
+          cat > release-notes.md <<'NOTES'
+          Xyvara 1.3.2 by xSenu - free Black Red Windows browser, beta.
+
+          Windows 10/11 64-bit. Unsigned beta: Windows SmartScreen may say unknown publisher - only continue for this official copy whose SHA-256 matches.
+          Setup SHA-256: 0767d2ec9579b8aeabfe03ac113d8840af11170e687e538406bb07ee00d4658c
+          Portable SHA-256: f43bcea849ea1e62ad6344d42fb663cc461612a095b76b5f3b82384752abcc16
+
+          Shield early scriptlets before page scripts with daily filter refresh (never 100%), Browser Dark/Light + Website System/Dark/Light, normal right-click options, AI side panel (free AI has a daily cap for everyone combined and can pause), passwords vault, downloads, Device Fit, update checks. Google sign-in is not yet available. Keep your own backups.
+          NOTES
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" Xyvara-1.3.2-Setup.exe Xyvara-1.3.2-Setup.exe.sha256 Xyvara-1.3.2-win-x64.zip Xyvara-1.3.2-win-x64.zip.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" Xyvara-1.3.2-Setup.exe Xyvara-1.3.2-Setup.exe.sha256 Xyvara-1.3.2-win-x64.zip Xyvara-1.3.2-win-x64.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Xyvara 1.3.2" --notes-file release-notes.md
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
