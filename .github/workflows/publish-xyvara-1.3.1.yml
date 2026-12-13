@@ -1,0 +1,83 @@
+name: Publish Xyvara 1.3.1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-xyvara-1.3.1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: xyvara-1.3.1
+    steps:
+      - name: Download, reassemble and verify Xyvara
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-00 "https://muse.ai/files/1280462805158301/1871353664179336/20p73iaovrory0ltxfq0vu0y/setup-part-00"
+          test "$(stat -c%s setup-part-00)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-01 "https://muse.ai/files/1280462805158301/1767179045035806/cfwv15pldnywlofd8aehygtb/setup-part-01"
+          test "$(stat -c%s setup-part-01)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-02 "https://muse.ai/files/1280462805158301/1510579701001274/clnkfus243zfnc2kb0044swr/setup-part-02"
+          test "$(stat -c%s setup-part-02)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-03 "https://muse.ai/files/1280462805158301/1758873265668627/j3mxu0m7gqsckto96o3rj7w5/setup-part-03"
+          test "$(stat -c%s setup-part-03)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-04 "https://muse.ai/files/1280462805158301/27304321095931995/3pc1gqtztipqlbw7za75vj6j/setup-part-04"
+          test "$(stat -c%s setup-part-04)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-05 "https://muse.ai/files/1280462805158301/4674260559522741/1liflrjuohm6rtirlmy02uk2/setup-part-05"
+          test "$(stat -c%s setup-part-05)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-06 "https://muse.ai/files/1280462805158301/1473867714355215/3sekv4dafzvwp9xjgun9a4wd/setup-part-06"
+          test "$(stat -c%s setup-part-06)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-07 "https://muse.ai/files/1280462805158301/1776460081156464/30klze0rt67x57tq27tnet2o/setup-part-07"
+          test "$(stat -c%s setup-part-07)" -eq 10711705
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-00 "https://muse.ai/files/1280462805158301/2127044121253337/5p24lbvf1mgel0wng8yc7nro/portable-part-00"
+          test "$(stat -c%s portable-part-00)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-01 "https://muse.ai/files/1280462805158301/1166208049664333/u4d4eycpab4mi1u0vcg8edyl/portable-part-01"
+          test "$(stat -c%s portable-part-01)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-02 "https://muse.ai/files/1280462805158301/2702169780246446/qmxvmm7qbu68huo5b6hoy9st/portable-part-02"
+          test "$(stat -c%s portable-part-02)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-03 "https://muse.ai/files/1280462805158301/1155779070384439/7wikfr8iqdvx3mxdja8qmcjn/portable-part-03"
+          test "$(stat -c%s portable-part-03)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o portable-part-04 "https://muse.ai/files/1280462805158301/1000249292768276/qstfqmd8t8gfz2hyk1fiusqk/portable-part-04"
+          test "$(stat -c%s portable-part-04)" -eq 2707643
+          cat setup-part-00 setup-part-01 setup-part-02 setup-part-03 setup-part-04 setup-part-05 setup-part-06 setup-part-07 > Xyvara-1.3.1-Setup.exe
+          cat portable-part-00 portable-part-01 portable-part-02 portable-part-03 portable-part-04 > Xyvara-1.3.1-win-x64.zip
+          test "$(stat -c%s Xyvara-1.3.1-Setup.exe)" -eq 341013145
+          test "$(stat -c%s Xyvara-1.3.1-win-x64.zip)" -eq 191451323
+          printf '%s  %s\n' "246a3427285ee0689452455255b79213a4ae459cb69111b3aa5bbcce26e83829" "Xyvara-1.3.1-Setup.exe" > Xyvara-1.3.1-Setup.exe.sha256
+          printf '%s  %s\n' "01dbfbbfa44e1c07dbe5026c8ceeecad932a322be5fd5853f43e0adeb916c0d4" "Xyvara-1.3.1-win-x64.zip" > Xyvara-1.3.1-win-x64.zip.sha256
+          sha256sum -c Xyvara-1.3.1-Setup.exe.sha256
+          sha256sum -c Xyvara-1.3.1-win-x64.zip.sha256
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft_ids="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq ".[] | select(.draft == true and .tag_name == \"${TAG}\") | .id")"
+          if [ -n "$draft_ids" ]; then
+            while IFS= read -r release_id; do
+              [ -n "$release_id" ] || continue
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/${release_id}"
+            done <<< "$draft_ids"
+          fi
+          cat > release-notes.md <<'NOTES'
+          Xyvara 1.3.1 by xSenu - free Black Red Windows browser, beta.
+
+          Windows 10/11 64-bit. Unsigned beta: Windows SmartScreen may say unknown publisher - only continue for this official copy whose SHA-256 matches.
+          Setup SHA-256: 246a3427285ee0689452455255b79213a4ae459cb69111b3aa5bbcce26e83829
+          Portable SHA-256: 01dbfbbfa44e1c07dbe5026c8ceeecad932a322be5fd5853f43e0adeb916c0d4
+
+          Shield stages (never 100%), AI side panel (free AI has a daily cap for everyone combined and can pause), passwords vault, downloads, Device Fit, update checks. Google sign-in is not yet available. Keep your own backups.
+          NOTES
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" Xyvara-1.3.1-Setup.exe Xyvara-1.3.1-Setup.exe.sha256 Xyvara-1.3.1-win-x64.zip Xyvara-1.3.1-win-x64.zip.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" Xyvara-1.3.1-Setup.exe Xyvara-1.3.1-Setup.exe.sha256 Xyvara-1.3.1-win-x64.zip Xyvara-1.3.1-win-x64.zip.sha256 --repo "$GITHUB_REPOSITORY" --title "Xyvara 1.3.1" --notes-file release-notes.md
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
