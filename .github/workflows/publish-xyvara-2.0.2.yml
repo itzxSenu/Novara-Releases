@@ -1,0 +1,67 @@
+name: Publish Xyvara 2.0.2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-xyvara-2.0.2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: xyvara-2.0.2
+    steps:
+      - name: Download, reassemble and verify Xyvara
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-00 "https://muse.ai/files/1280462805158301/1855792258963182/2vhctc7q5bt4lsxkbpehft0o/setup-part-00"
+          test "$(stat -c%s setup-part-00)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-01 "https://muse.ai/files/1280462805158301/1685112239831302/0d0w2zuqitgyv43756c7u8yb/setup-part-01"
+          test "$(stat -c%s setup-part-01)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-02 "https://muse.ai/files/1280462805158301/1692411059223903/800e0zgj7inb54p1vg54sh22/setup-part-02"
+          test "$(stat -c%s setup-part-02)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-03 "https://muse.ai/files/1280462805158301/1213404561020799/4zzu0tkr7xg7w3nudpxbf5ou/setup-part-03"
+          test "$(stat -c%s setup-part-03)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-04 "https://muse.ai/files/1280462805158301/2006025787239133/sf27zqr2yqyjdlz65n6gr3e3/setup-part-04"
+          test "$(stat -c%s setup-part-04)" -eq 29720217
+          cat setup-part-00 setup-part-01 setup-part-02 setup-part-03 setup-part-04 > Xyvara-2.0.2-Setup.exe
+          test "$(stat -c%s Xyvara-2.0.2-Setup.exe)" -eq 218463897
+          printf '%s  %s\n' "7d084e1e95f50a3948f6aaab61b13dbcb727af78ce00b0b858ae4da1b2973c1e" "Xyvara-2.0.2-Setup.exe" > Xyvara-2.0.2-Setup.exe.sha256
+          sha256sum -c Xyvara-2.0.2-Setup.exe.sha256
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          Xyvara 2.0.2 by xSenu - Windows browser built on WebView2, the Windows browser engine. Unsigned beta.
+
+          Requirements: Windows 10/11, 64-bit.
+
+          This installer is unsigned, so Windows SmartScreen may warn about an unknown publisher. Only continue for this official copy whose SHA-256 matches.
+          Setup SHA-256: 7d084e1e95f50a3948f6aaab61b13dbcb727af78ce00b0b858ae4da1b2973c1e
+
+          Upgrading from the older Electron version: this one manual install is needed. Xyvara 2.0.2 uses a separate folder and profile, and old history, passwords and settings are not copied automatically - keep your own backups.
+
+          Fixes in 2.0.2:
+          - The app name is only Xyvara, in shortcuts and Programs; an Electron shortcut is never overwritten.
+          - The version is correctly shown as 2.0.2.
+          - Settings, theme and wallpaper are saved immediately and kept across restarts.
+
+          Also in this release:
+          - Wallpaper source choice: Theme, Wallhaven, or your own image, with an opt-in saved pack of 24 wallpapers.
+          - Shield stats, where data and time figures are estimates.
+          - Page translate.
+          - In-browser updater for future WebView2 releases.
+          - Error monitor, consent-based and off by default.
+
+          This is an independent project, so some sites or features may not behave perfectly. Please keep your own backups of important data.
+          NOTES
+          gh release create "$TAG" Xyvara-2.0.2-Setup.exe Xyvara-2.0.2-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY" --title "Xyvara 2.0.2" --notes-file release-notes.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
