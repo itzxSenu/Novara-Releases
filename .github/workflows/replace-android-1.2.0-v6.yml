@@ -1,0 +1,35 @@
+name: Replace Android 1.2.0 asset with v6
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/replace-android-1.2.0-v6.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download and verify v6 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 5 -o Xyvara-Android-1.2.0.apk "https://muse.ai/files/1280462805158301/3355286201323052/pasy8b84iysijmxec9c25276/Xyvara-Android-1.2.0.apk"
+          test "$(stat -c%s Xyvara-Android-1.2.0.apk)" -eq 14129373
+          printf '%s  %s\n' "4068677aeebe3823c3db7825dcbfbb57ce46215df692f900197055fe7bbaad78" "Xyvara-Android-1.2.0.apk" > Xyvara-Android-1.2.0.apk.sha256
+          sha256sum -c Xyvara-Android-1.2.0.apk.sha256
+      - name: Replace release asset and notes SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload xyvara-android-1.2.0 Xyvara-Android-1.2.0.apk Xyvara-Android-1.2.0.apk.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view xyvara-android-1.2.0 --repo "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+          sed -i 's/b8ae002d67c1db8e4f9c2ae9ef17d70e91de56a0a4c090b3c6cdd5ab13855a85/4068677aeebe3823c3db7825dcbfbb57ce46215df692f900197055fe7bbaad78/g' notes.md
+          gh release edit xyvara-android-1.2.0 --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          gh release view xyvara-android-1.2.0 --repo "$GITHUB_REPOSITORY"
