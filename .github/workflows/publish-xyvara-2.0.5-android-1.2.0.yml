@@ -1,0 +1,78 @@
+name: Publish Xyvara 2.0.5 and Android 1.2.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-xyvara-2.0.5-android-1.2.0.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download, reassemble and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-00 "https://muse.ai/files/1280462805158301/1480481780188800/3bolzj3twpljsteuxuq5f7xy/setup-part-00"
+          test "$(stat -c%s setup-part-00)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-01 "https://muse.ai/files/1280462805158301/1403873358360357/ndddajl1j5s8w1d5gzpeyx76/setup-part-01"
+          test "$(stat -c%s setup-part-01)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-02 "https://muse.ai/files/1280462805158301/29676444952022509/0eipyj23i9oi65oixgy18rpp/setup-part-02"
+          test "$(stat -c%s setup-part-02)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-03 "https://muse.ai/files/1280462805158301/3546193655542176/pzwvh1rff32yils2luzma8al/setup-part-03"
+          test "$(stat -c%s setup-part-03)" -eq 47185920
+          curl -fL --retry 3 --retry-delay 5 -o setup-part-04 "https://muse.ai/files/1280462805158301/1174097648346689/zfs2fqqq0d5qp51txfr7eucy/setup-part-04"
+          test "$(stat -c%s setup-part-04)" -eq 32854169
+          cat setup-part-00 setup-part-01 setup-part-02 setup-part-03 setup-part-04 > Xyvara-2.0.5-Setup.exe
+          test "$(stat -c%s Xyvara-2.0.5-Setup.exe)" -eq 221597849
+          printf '%s  %s\n' "66b34d594bb9257f1585ef876a27ffbbfb18bfed41c169d4499dd067e59b20df" "Xyvara-2.0.5-Setup.exe" > Xyvara-2.0.5-Setup.exe.sha256
+          sha256sum -c Xyvara-2.0.5-Setup.exe.sha256
+          curl -fL --retry 3 --retry-delay 5 -o Xyvara-Android-1.2.0.apk "https://muse.ai/files/1280462805158301/1347333027514741/gb4r8npngrvs4yh534odrqy7/Xyvara-Android-1.2.0.apk"
+          test "$(stat -c%s Xyvara-Android-1.2.0.apk)" -eq 14207374
+          printf '%s  %s\n' "b8ae002d67c1db8e4f9c2ae9ef17d70e91de56a0a4c090b3c6cdd5ab13855a85" "Xyvara-Android-1.2.0.apk" > Xyvara-Android-1.2.0.apk.sha256
+          sha256sum -c Xyvara-Android-1.2.0.apk.sha256
+      - name: Publish Android pre-release first
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > android-notes.md <<'NOTES'
+          Xyvara Android 1.2.0 Beta by xSenu - the web, unleashed. A light Android browser built for 4GB phones, on the system Chromium WebView. No bundled engine, no analytics.
+
+          Requirements: Android 8.0+. Install the APK and allow "Install unknown apps" if Android asks. Same signing key as 1.1.0, so it updates over it.
+          APK SHA-256: b8ae002d67c1db8e4f9c2ae9ef17d70e91de56a0a4c090b3c6cdd5ab13855a85
+
+          New in 1.2.0: Christmas fitted Santa hat on the X logo, light snow with Settings ON/OFF, 12 new next-level ribbon themes with live wallpaper flow/glow and Settings ON/OFF, download-speed display smoothing, torrent retry and speed-limit fixes, theme wallpaper fix for old WebView, and verification pages (Google/reCAPTCHA) left untouched by Shield so human checks can open and pass normally. App icon is X-only with no black box.
+
+          Honest limits: system WebView browser, so no Chrome extensions (add-ons are userscripts), YouTube ad blocking is best effort, sync is file/code only, no VPN/Tor/Safe Browsing. No torrent search or pirate content. Device testing is still pending - this beta is not yet phone-proven. Keep your own backups.
+          NOTES
+          if gh release view xyvara-android-1.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "android release exists"; else gh release create xyvara-android-1.2.0 Xyvara-Android-1.2.0.apk Xyvara-Android-1.2.0.apk.sha256 --repo "$GITHUB_REPOSITORY" --title "Xyvara Android 1.2.0 Beta" --notes-file android-notes.md --prerelease; fi
+          gh release view xyvara-android-1.2.0 --repo "$GITHUB_REPOSITORY"
+      - name: Publish Windows release as Latest
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > windows-notes.md <<'NOTES'
+          Xyvara 2.0.5 by xSenu - Windows browser built on WebView2, the Windows browser engine.
+
+          Requirements: Windows 10/11, 64-bit.
+
+          This installer is unsigned, so Windows SmartScreen may warn about an unknown publisher. Only continue for this official copy whose SHA-256 matches.
+          Setup SHA-256: 66b34d594bb9257f1585ef876a27ffbbfb18bfed41c169d4499dd067e59b20df
+
+          What is new in 2.0.5:
+          - Christmas fitted Santa hat on the home X logo, light snow with Settings ON/OFF.
+          - 12 new next-level ribbon themes, live wallpaper flow/glow with Settings ON/OFF.
+          - Snow and live wallpaper auto-start on new tab, no click needed.
+          - Download-speed display smoothing (no sudden drops to 0) and torrent option fixes: retry, file choice, speed limit, restart resume. Legal content only - no torrent search, indexes or pirate content.
+
+          Honest notes: laptop testing of this exact build is still pending, so it is not yet laptop-proven. Any example speed in previews is a sample, not a measurement. Keep your own backups of important data.
+          NOTES
+          if gh release view xyvara-2.0.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "windows release exists"; else gh release create xyvara-2.0.5 Xyvara-2.0.5-Setup.exe Xyvara-2.0.5-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY" --title "Xyvara 2.0.5" --notes-file windows-notes.md --latest; fi
+          gh release view xyvara-2.0.5 --repo "$GITHUB_REPOSITORY"
